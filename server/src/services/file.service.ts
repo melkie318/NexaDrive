@@ -150,7 +150,7 @@ export class FileService {
         where,
         orderBy: { [sortBy]: sortOrder },
         skip,
-        take: limit,
+        take: Number(limit) || 50,
       }),
       prisma.file.count({ where }),
     ]);

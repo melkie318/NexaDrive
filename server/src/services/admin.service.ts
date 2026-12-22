@@ -31,7 +31,7 @@ export class AdminService {
       prisma.user.findMany({
         where,
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         select: {
           id: true,
           name: true,
@@ -467,7 +467,7 @@ export class AdminService {
    */
   static async getRecentActivities(limit: number = 50) {
     const activities = await prisma.activity.findMany({
-      take: limit,
+      take: Number(limit) || 50,
       orderBy: { createdAt: 'desc' },
       include: {
         user: {

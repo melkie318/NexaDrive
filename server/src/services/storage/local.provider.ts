@@ -61,7 +61,8 @@ export class LocalStorageProvider implements StorageProvider {
     const dest = this.resolve(key);
     this.assertSafe(dest);
     await this.ensureDir(userId);
-    await fsPromises.rename(tempPath, dest);
+    await fsPromises.copyFile(tempPath, dest);
+      await fsPromises.unlink(tempPath);
     return key;
   }
 
