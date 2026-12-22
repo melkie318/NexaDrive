@@ -94,7 +94,7 @@ export class SearchService {
       prisma.file.findMany({
         where,
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         orderBy: {
           createdAt: 'desc',
         },
@@ -186,7 +186,7 @@ export class SearchService {
       prisma.folder.findMany({
         where,
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         orderBy: {
           createdAt: 'desc',
         },
@@ -292,7 +292,7 @@ export class SearchService {
       prisma.file.findMany({
         where,
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         orderBy: {
           createdAt: 'desc',
         },
@@ -341,7 +341,7 @@ export class SearchService {
         ownerId: userId,
         isTrashed: false,
       },
-      take: limit,
+      take: Number(limit) || 50,
       orderBy: {
         updatedAt: 'desc',
       },
@@ -384,7 +384,7 @@ export class SearchService {
           gte: minSize,
         },
       },
-      take: limit,
+      take: Number(limit) || 50,
       orderBy: {
         size: 'desc',
       },

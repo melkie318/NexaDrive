@@ -128,3 +128,22 @@
     @apply font-sans;
   }
 }
+/* nexadrive-theme */
+:root {
+  --background: #f3f5fc;
+  --primary: #3457e6;
+  --primary-foreground: #ffffff;
+  --ring: #3457e6;
+}
+
+/* nexadrive-dark */
+.dark {
+  --background: #0b1026;
+  --card: #151c3b;
+  --primary: #5b78f0;
+  --primary-foreground: #ffffff;
+  color-scheme: dark;
+}
+.dark .bg-white { background-color: var(--card); }
+.dark .text-\[\#111c44\] { color: #dbe4ff; }
+.dark .text-slate-600 { color: #b6c0dd; }

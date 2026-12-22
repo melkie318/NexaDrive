@@ -358,7 +358,7 @@ export class PaymentService {
       prisma.payment.findMany({
         where: { userId },
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         orderBy: { createdAt: 'desc' },
         include: {
           subscription: {

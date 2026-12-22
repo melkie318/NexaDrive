@@ -1,3 +1,4 @@
+(BigInt.prototype as any).toJSON = function () { return this.toString(); };
 import dotenv from "dotenv";
 import { createServer } from 'http';
 import app from './app';
