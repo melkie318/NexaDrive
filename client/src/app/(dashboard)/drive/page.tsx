@@ -1,5 +1,7 @@
 "use client";
 
+import { ShareButton } from "@/components/sharing/share-button";
+
 import { FilesSection } from "@/components/files/files-section";
 
 import { useEffect, useState } from "react";
@@ -149,6 +151,7 @@ export default function DrivePage() {
               <Folder className="shrink-0 fill-amber-300 text-amber-500" />
               <span className="truncate font-medium">{folder.name}</span>
             </button>
+            <ShareButton folderId={folder.id} name={folder.name} />
             <Button variant="ghost" size="icon" aria-label="Rename" onClick={() => rename(folder)}>
               <Pencil />
             </Button>
