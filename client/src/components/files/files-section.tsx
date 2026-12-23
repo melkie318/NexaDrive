@@ -1,5 +1,7 @@
 "use client";
 
+import { ShareButton } from "@/components/sharing/share-button";
+
 import { FilePreview, type PreviewFile } from "@/components/files/file-preview";
 
 import { useEffect, useState } from "react";
@@ -129,7 +131,8 @@ export function FilesSection({ folderId }: { folderId: string | null }) {
           <Button variant="ghost" size="icon" aria-label="Download" onClick={() => download(file)}>
             <Download />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Rename" onClick={() => rename(file)}>
+          <ShareButton fileId={file.id} name={file.name} />
+            <Button variant="ghost" size="icon" aria-label="Rename" onClick={() => rename(file)}>
             <Pencil />
           </Button>
           <Button variant="ghost" size="icon" aria-label="Copy" onClick={() => run(() => api.post(`/files/${file.id}/copy`, folderId ? { folderId } : {}))}>

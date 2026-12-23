@@ -403,7 +403,10 @@ export class ShareService {
   static async listSharedWithMe(actorId: string) {
     const shares = await prisma.share.findMany({
       where: {
-        sharedWithId: actorId,
+        OR: [
+          { sharedWithId: actorId },
+          { createdById: { not: actorId }, group: { members: { some: { userId: actorId } } } },
+        ],
       },
       include: {
         createdBy: {

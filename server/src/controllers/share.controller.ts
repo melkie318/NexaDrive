@@ -1,3 +1,5 @@
+import { AppError } from '../middlewares/errorHandler';
+import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendResponse } from '../utils/response';
@@ -45,6 +47,13 @@ export class ShareController {
    *         description: Resource shared successfully
    */
   static createDirectShare = asyncHandler(async (req: Request, res: Response) => {
+    if (req.body.targetEmail) {
+      const target = await prisma.user.findFirst({
+        where: { email: { equals: String(req.body.targetEmail).trim(), mode: 'insensitive' } },
+      });
+      if (!target) throw new AppError('No account with that email', 404);
+      req.body.targetUserId = target.id;
+    }
     const data = createDirectShareSchema.parse(req.body);
     const share = await ShareService.createDirectShare(req.user!.id, data);
     return sendResponse(res, {

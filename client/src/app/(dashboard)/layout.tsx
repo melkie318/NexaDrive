@@ -10,12 +10,6 @@ import { api } from "@/lib/api";
 import { tokens, useAuth } from "@/stores/auth-store";
 import { Button } from "@/components/ui/button";
 
-const soon = [
-  { label: "Shared", icon: Share2 },
-  { label: "Groups", icon: Users },
-  { label: "Trash", icon: Trash2 },
-];
-
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -56,11 +50,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Link href="/drive" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/drive" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
           <HardDrive size={18} /> My Drive
         </Link>
-        {soon.map(({ label, icon: Icon }) => (
-          <span key={label} title="Coming soon" className="flex items-center gap-3 whitespace-nowrap px-3 py-2 opacity-50">
-            <Icon size={18} /> {label}
-          </span>
-        ))}
+        <Link href="/trash" className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/10">
+          <Trash2 size={18} /> Trash
+        </Link>
+        <Link href="/shared" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+          <Share2 size={18} /> Shared
+        </Link>
+        <Link href="/groups" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+          <Users size={18} /> Groups
+        </Link>
+        <Link href="/invitations" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+          <Users size={18} /> Invitations
+        </Link>
       </aside>
       <div className="flex-1">
         <header className="flex items-center justify-end gap-3 border-b bg-white px-6 py-3">
