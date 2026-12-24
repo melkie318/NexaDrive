@@ -1,5 +1,7 @@
 "use client";
 
+import { downloadZip } from "@/lib/zip";
+
 import { ShareButton } from "@/components/sharing/share-button";
 
 import { FilesSection } from "@/components/files/files-section";
@@ -152,6 +154,9 @@ export default function DrivePage() {
               <span className="truncate font-medium">{folder.name}</span>
             </button>
             <ShareButton folderId={folder.id} name={folder.name} />
+            <Button variant="outline" size="sm" onClick={() => downloadZip("/zip/folder", { folderId: folder.id }, folder.name)}>
+              ZIP
+            </Button>
             <Button variant="ghost" size="icon" aria-label="Rename" onClick={() => rename(folder)}>
               <Pencil />
             </Button>
@@ -165,7 +170,7 @@ export default function DrivePage() {
         ))}
       </div>
 
-      <FilesSection key={(current ?? "root") + filesVersion} folderId={current} />
+      <FilesSection onExtracted={() => setVersion((v) => v + 1)} key={(current ?? "root") + filesVersion} folderId={current} />
     </div>
   );
 }
