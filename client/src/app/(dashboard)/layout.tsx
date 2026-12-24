@@ -62,6 +62,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Link href="/invitations" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
           <Users size={18} /> Invitations
         </Link>
+        <Link href="/terminal" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+          <span className="font-mono">&gt;_</span> Terminal
+        </Link>
       </aside>
       <div className="flex-1">
         <header className="flex items-center justify-end gap-3 border-b bg-white px-6 py-3">
