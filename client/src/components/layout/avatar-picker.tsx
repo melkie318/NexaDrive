@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 export function AvatarPicker() {
   const { user, setUser } = useAuth();
   const [status, setStatus] = useState("");
+  const [menu, setMenu] = useState(false);
   const gallery = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -62,13 +63,29 @@ export function AvatarPicker() {
 
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-white p-5">
-      <Avatar className="size-24 text-3xl" />
+      <div className="relative" onKeyDown={(e) => e.key === "Escape" && setMenu(false)}>
+        <button type="button" onClick={() => setMenu(!menu)} aria-label="Change profile picture" aria-expanded={menu} className="relative block rounded-full">
+          <Avatar className="size-24 text-3xl" />
+          <span className="absolute bottom-0 right-0 rounded-full border bg-white p-1.5 shadow"><Camera size={16} /></span>
+        </button>
+        {menu && (
+          <>
+            <div className="fixed inset-0 z-20" onClick={() => setMenu(false)} />
+            <div className="absolute left-0 top-full z-30 mt-2 w-52 rounded-xl border bg-white p-1 shadow-xl">
+              <button type="button" autoFocus className="flex w-full items-center gap-2 rounded-lg p-2 text-sm hover:bg-primary/10"
+                onClick={() => { setMenu(false); openCamera(); }}>
+                <Camera size={16} /> Take photo
+              </button>
+              <button type="button" className="flex w-full items-center gap-2 rounded-lg p-2 text-sm hover:bg-primary/10"
+                onClick={() => { setMenu(false); gallery.current?.click(); }}>
+                <ImageIcon size={16} /> Choose from gallery
+              </button>
+            </div>
+          </>
+        )}
+      </div>
       <div className="space-y-2">
         <h2 className="font-semibold">Profile picture</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={openCamera}><Camera /> Take photo</Button>
-          <Button type="button" variant="outline" onClick={() => gallery.current?.click()}><ImageIcon /> Choose from gallery</Button>
-        </div>
         <p className="text-xs text-muted-foreground">PNG, JPG or WEBP, up to 10 MB</p>
         {status && <p role="status" className="text-sm">{status}</p>}
       </div>

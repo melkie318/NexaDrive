@@ -4,13 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 export function Receipts({ payments, confirmed }: { payments: any[]; confirmed: string }) {
-  const [open, setOpen] = useState<any>(null);
+  const [picked, setOpen] = useState<any>(null);
+  const [dismissed, setDismissed] = useState(false);
+  // After a payment, show its receipt until it is closed
+  const open = picked ?? (dismissed ? null : payments.find((p) => p.txRef === confirmed));
   const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const found = payments.find((p) => p.txRef === confirmed);
-    if (found) setOpen(found);
-  }, [payments, confirmed]);
 
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal();
@@ -25,7 +23,7 @@ export function Receipts({ payments, confirmed }: { payments: any[]; confirmed: 
         </button>
       ))}
       {open && (
-        <dialog id="receipt" ref={dialog} onClose={() => setOpen(null)} className="m-auto w-[min(26rem,95vw)] rounded-2xl border bg-white p-6 text-foreground backdrop:bg-black/60">
+        <dialog id="receipt" ref={dialog} onClose={() => { setOpen(null); setDismissed(true); }} className="m-auto w-[min(26rem,95vw)] rounded-2xl border bg-white p-6 text-foreground backdrop:bg-black/60">
           <style>{"@media print { body * { visibility: hidden } #receipt, #receipt * { visibility: visible } #receipt button { display: none } }"}</style>
           <h2 className="text-xl font-bold">NexaDrive receipt</h2>
           <dl className="my-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
