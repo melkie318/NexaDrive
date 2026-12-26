@@ -1,5 +1,7 @@
 "use client";
 
+import { FileIcon } from "@/components/files/file-icon";
+
 import { useEffect, useState } from "react";
 import { Clock, FileText, Image as ImageIcon, Video } from "lucide-react";
 import { api } from "@/lib/api";
@@ -87,7 +89,7 @@ export default function DashboardPage() {
         {files?.length === 0 && <p>No files here yet.</p>}
         {files?.slice(0, 20).map((f) => (
           <button key={f.id} onClick={() => setPreview(f)} className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left">
-            <FileText className="shrink-0 text-primary" />
+            <FileIcon file={f} />
             <span className="min-w-0 flex-1 truncate">{f.name}</span>
             <span className="text-sm text-muted-foreground">{size(Number(f.size))}</span>
           </button>

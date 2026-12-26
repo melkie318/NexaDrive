@@ -1,5 +1,7 @@
 "use client";
 
+import { FileIcon } from "@/components/files/file-icon";
+
 import { useEffect, useState } from "react";
 import { FileText, Folder } from "lucide-react";
 import { api } from "@/lib/api";
@@ -54,7 +56,7 @@ export function SharedFolder({ root, onClose }: { root: Item; onClose: () => voi
       ))}
       {shown?.files.map((f) => (
         <button key={f.id} className={row} onClick={() => setPreview(f)}>
-          <FileText className="text-primary" /> {f.name}
+          <FileIcon file={f} /> {f.name}
         </button>
       ))}
       {preview && <FilePreview key={preview.id} file={preview} onClose={() => setPreview(null)} />}
