@@ -1,5 +1,7 @@
 "use client";
 
+import { FileIcon } from "@/components/files/file-icon";
+
 import { onDataChanged } from "@/lib/realtime";
 
 import { useEffect, useState, type KeyboardEvent } from "react";
@@ -109,7 +111,7 @@ export default function TrashPage() {
             onKeyDown={(e) => onKey(e, item)}
             className="flex items-center gap-3 rounded-xl border bg-white p-3 focus:ring-2 focus:ring-primary"
           >
-            {item.folder ? <Folder className="text-amber-500" /> : <FileText className="text-primary" />}
+            {item.folder ? <Folder className="text-amber-500" /> : <FileIcon file={item} />}
             <span className="min-w-0 flex-1 truncate">{item.name}</span>
             <span className="hidden text-sm text-muted-foreground sm:block">
               {item.deletedAt && new Date(item.deletedAt).toLocaleDateString()}

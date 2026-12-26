@@ -1,5 +1,7 @@
 "use client";
 
+import { FileIcon } from "@/components/files/file-icon";
+
 import { useSearch } from "@/stores/search-store";
 
 import { useEffect, useState } from "react";
@@ -99,7 +101,7 @@ export default function SearchPage() {
       ))}
       {files.map((file) => (
         <button key={file.id} onClick={() => setPreview(file)} className="flex w-full items-center gap-3 rounded-xl border bg-white p-3 text-left">
-          <FileText className="shrink-0 text-primary" />
+          <FileIcon file={file} />
           <span className="truncate">{file.name}</span>
         </button>
       ))}

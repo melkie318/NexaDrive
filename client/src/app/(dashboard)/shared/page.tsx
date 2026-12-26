@@ -1,5 +1,7 @@
 "use client";
 
+import { FileIcon } from "@/components/files/file-icon";
+
 import { onDataChanged } from "@/lib/realtime";
 
 import { SharedFolder } from "@/components/sharing/shared-folder";
@@ -81,7 +83,7 @@ export default function SharedPage() {
         const person = tab === "my" ? share.sharedWith : share.createdBy;
         return (
           <div key={share.id} className="flex items-center gap-3 rounded-xl border bg-white p-3">
-            {share.folder ? <Folder className="text-amber-500" /> : <FileText className="text-primary" />}
+            {share.folder ? <Folder className="text-amber-500" /> : <FileIcon file={share.file ?? { name: "" }} />}
             <div className="min-w-0 flex-1">
               {share.file ? (
                 <button className="block max-w-full truncate hover:underline" onClick={() => setPreview(share.file!)}>

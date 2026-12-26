@@ -84,7 +84,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </Link>
       </aside>
       <div className="flex-1">
-        <header className="flex items-center justify-end gap-3 border-b bg-white px-6 py-3">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-end gap-4 border-b bg-white px-6">
           <HeaderSearch />
           {user.role === "ADMIN" && (
             <Link href="/admin" aria-label="Admin" title="Admin" className={"rounded-lg p-2 " + (pathname === "/admin" ? "bg-primary text-white" : "hover:bg-primary/10")}>
