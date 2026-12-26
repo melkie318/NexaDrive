@@ -205,7 +205,7 @@ export class UserService {
         where: { userId },
         orderBy: { createdAt: 'desc' },
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         select: {
           id: true,
           action: true,
@@ -363,7 +363,7 @@ export class UserService {
         where,
         orderBy: { [sortBy]: sortOrder },
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         select: {
           id: true,
           name: true,

@@ -1,3 +1,5 @@
+import { grantAccepted } from '../utils/grant';
+import { notify } from '../utils/notify';
 import { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendResponse } from '../utils/response';
@@ -47,6 +49,7 @@ export class InvitationController {
   static createInvitation = asyncHandler(async (req: Request, res: Response) => {
     const data = createInvitationSchema.parse(req.body);
     const invitation = await InvitationService.invite(req.user!.id, data);
+    await notify({ email: data.inviteeEmail }, req.user, 'INVITATION', 'invited you to an item', data);
     return sendResponse(res, {
       statusCode: 201,
       message: 'Invitation sent successfully',
@@ -116,6 +119,7 @@ export class InvitationController {
    */
   static acceptInvitation = asyncHandler(async (req: Request, res: Response) => {
     const invitation = await InvitationService.accept(req.user!.id, req.params.invitationId as string);
+    await grantAccepted(req.params.invitationId as string, req.user!.id);
     return sendResponse(res, {
       statusCode: 200,
       message: 'Invitation accepted successfully',

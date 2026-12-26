@@ -1,3 +1,4 @@
+import { FileVersionService } from '../services/fileVersion.service';
 import { Router, Request, Response, NextFunction } from 'express';
 import { FileController } from '../controllers/file.controller';
 import { authenticateUser } from '../middlewares/auth.middleware';
@@ -554,5 +555,24 @@ router.delete(
  *           type: string
  *           format: date-time
  */
+
+// File version history (the service checks that the caller owns the file)
+const handle = (fn: (req: Request, res: Response) => Promise<unknown>) =>
+  (req: Request, res: Response, next: NextFunction) => { fn(req, res).catch(next); };
+const fileId = (req: Request) => req.params.id as string;
+const versionId = (req: Request) => req.params.versionId as string;
+
+router.get('/:id/history', handle(async (req, res) => {
+  res.json({ success: true, data: await FileVersionService.listVersions(req.user!.id, fileId(req)) });
+}));
+router.post('/:id/history', handleUpload, handle(async (req, res) => {
+  if (!req.file) throw new AppError('No file was uploaded', 400);
+  res.status(201).json({ success: true, data: await FileVersionService.uploadVersion(req.user!.id, fileId(req), req.file) });
+}));
+router.get('/:id/history/:versionId/download', handle((req, res) =>
+  FileVersionService.downloadVersion(req.user!.id, fileId(req), versionId(req), res)));
+router.post('/:id/history/:versionId/restore', handle(async (req, res) => {
+  res.json({ success: true, data: await FileVersionService.restoreVersion(req.user!.id, fileId(req), versionId(req)) });
+}));
 
 export default router;

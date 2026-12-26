@@ -1,3 +1,4 @@
+import { LocalStorageProvider } from './storage/local.provider';
 import prisma from '../lib/prisma';
 import { AppError } from '../middlewares/errorHandler';
 import { QuotaService } from './storage/quota.service';
@@ -368,7 +369,7 @@ export class TrashService {
     // Delete physical file (handled by storage provider)
     const fs = await import('fs/promises');
     try {
-      await fs.unlink(trashItem.file.storagePath);
+      await new LocalStorageProvider().delete(trashItem.file.storagePath);
     } catch (err) {
       // File might already be deleted; log but don't fail
       console.error(`Failed to delete physical file: ${trashItem.file.storagePath}`, err);
@@ -437,7 +438,7 @@ export class TrashService {
     const fs = await import('fs/promises');
     for (const file of files) {
       try {
-        await fs.unlink(file.storagePath);
+        await new LocalStorageProvider().delete(file.storagePath);
       } catch (err) {
         console.error(`Failed to delete physical file: ${file.storagePath}`, err);
       }

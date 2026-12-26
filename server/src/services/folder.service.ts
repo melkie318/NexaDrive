@@ -150,7 +150,7 @@ export class FolderService {
         where,
         orderBy: { [sortBy]: sortOrder },
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         include: { _count: { select: { subfolders: true, files: true } } },
       }),
       prisma.folder.count({ where }),

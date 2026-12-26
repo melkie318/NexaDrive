@@ -1,3 +1,5 @@
+import { AppError } from '../middlewares/errorHandler';
+import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendResponse } from '../utils/response';
@@ -200,6 +202,13 @@ export class GroupController {
    *         description: Member added successfully
    */
   static addMember = asyncHandler(async (req: Request, res: Response) => {
+    if (req.body.targetEmail) {
+      const target = await prisma.user.findFirst({
+        where: { email: { equals: String(req.body.targetEmail).trim(), mode: 'insensitive' } },
+      });
+      if (!target) throw new AppError('No account with that email', 404);
+      req.body.userId = target.id;
+    }
     const data = addMemberSchema.parse(req.body);
     const member = await GroupService.addMember(req.user!.id, req.params.groupId as string, data);
     return sendResponse(res, {

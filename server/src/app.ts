@@ -1,3 +1,6 @@
+import { realtime } from './utils/realtime';
+import avatarRoutes from './routes/avatar.routes';
+import cliRoutes from './routes/cli.routes';
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -46,6 +49,7 @@ app.use(
 
 // API v1 routes
 app.use("/api/v1", healthRoutes);
+app.use(realtime);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/folders", folderRoutes);
@@ -55,6 +59,8 @@ app.use("/api/v1/permissions", permissionRoutes);
 app.use("/api/v1/groups", groupRoutes);
 app.use("/api/v1/shares", shareRoutes);
 app.use("/api/v1/invitations", invitationRoutes);
+app.use("/api/v1/cli", cliRoutes);
+app.use("/api/v1/avatars", avatarRoutes);
 app.use("/api/v1/trash", trashRoutes);
 app.use("/api/v1", versionRoutes);
 app.use("/api/v1/zip", zipRoutes);

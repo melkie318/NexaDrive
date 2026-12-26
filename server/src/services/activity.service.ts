@@ -97,7 +97,7 @@ export class ActivityService {
       prisma.activity.findMany({
         where,
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         orderBy: {
           createdAt: 'desc',
         },
@@ -137,7 +137,7 @@ export class ActivityService {
       where: {
         userId,
       },
-      take: limit,
+      take: Number(limit) || 50,
       orderBy: {
         createdAt: 'desc',
       },
