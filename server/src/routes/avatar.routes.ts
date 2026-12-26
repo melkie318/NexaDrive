@@ -9,7 +9,7 @@ import { prisma } from '../lib/prisma';
 
 const router = Router();
 const dir = path.resolve(config.storage.uploadDir, 'avatars');
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } }).single('avatar');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } }).single('avatar');
 
 // Check the real content, not the file name
 function extension(b: Buffer) {
@@ -36,7 +36,7 @@ router.post('/', authenticateUser, (req, res, next) => {
     try {
       const ext = req.file && extension(req.file.buffer);
       if (error || !req.file || !ext) {
-        res.status(400).json({ success: false, message: 'Choose a PNG, JPG or WEBP picture under 2 MB' });
+        res.status(400).json({ success: false, message: 'Choose a PNG, JPG or WEBP picture under 10 MB' });
         return;
       }
       const name = `${randomUUID()}.${ext}`;
