@@ -1,0 +1,1 @@
+ALTER TABLE "payments" ADD COLUMN "planId" TEXT, ADD COLUMN "months" INTEGER;

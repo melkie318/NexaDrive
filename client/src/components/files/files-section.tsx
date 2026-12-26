@@ -1,5 +1,7 @@
 "use client";
 
+import { onDataChanged } from "@/lib/realtime";
+
 import { downloadZip } from "@/lib/zip";
 
 import { HistoryButton } from "@/components/files/history-button";
@@ -10,7 +12,16 @@ import { FilePreview, type PreviewFile } from "@/components/files/file-preview";
 
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
-import { Copy, Download, FileText, Pencil, Trash2, Upload } from "lucide-react";
+import {
+  Copy,
+  Download,
+  FileText,
+  Pencil,
+  Trash2,
+  Upload,
+  Video,
+  Image as ImageIcon,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 
@@ -21,7 +32,25 @@ const message = (error: unknown) =>
 
 const size = (bytes: number) =>
   bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+const imageExtensions = [
+  "jpg", "jpeg", "png", "gif", "webp",
+  "svg", "bmp", "heic", "heif",
+  "tiff", "tif", "avif", "ico",
+];
 
+const videoExtensions = [
+  "mp4", "mov", "avi", "mkv",
+  "webm", "m4v", "mpeg", "mpg", "3gp",
+];
+
+function getFileIcon(filename: string) {
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+
+  if (videoExtensions.includes(ext)) return Video;
+  if (imageExtensions.includes(ext)) return ImageIcon;
+
+  return FileText;
+}
 export function FilesSection({ folderId, onExtracted }: { folderId: string | null; onExtracted: () => void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [files, setFiles] = useState<FileItem[] | null>(null);
@@ -29,6 +58,7 @@ export function FilesSection({ folderId, onExtracted }: { folderId: string | nul
   const [preview, setPreview] = useState<PreviewFile | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  useEffect(() => onDataChanged(() => setVersion((v) => v + 1)), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,7 +167,10 @@ export function FilesSection({ folderId, onExtracted }: { folderId: string | nul
         <div key={file.id} draggable onDragStart={(e) => e.dataTransfer.setData("fileId", file.id)} className="flex items-center gap-2 rounded-xl border bg-white p-3">
           <input type="checkbox" aria-label={"Select " + file.name} checked={selected.includes(file.id)}
             onChange={(e) => setSelected((list) => (e.target.checked ? [...list, file.id] : list.filter((id) => id !== file.id)))} />
-          <FileText className="shrink-0 text-primary" />
+          {(() => {
+  const FileIcon = getFileIcon(file.name);
+  return <FileIcon size={20} className="shrink-0 text-primary" />;
+})()}
           <button onClick={() => setPreview(file)} className="min-w-0 flex-1 truncate text-left hover:underline">{file.name}</button>
           {file.name.toLowerCase().endsWith(".zip") && (
             <Button variant="outline" size="sm" onClick={async () => {

@@ -1,3 +1,4 @@
+import { notify } from '../utils/notify';
 import { AppError } from '../middlewares/errorHandler';
 import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
@@ -56,6 +57,7 @@ export class ShareController {
     }
     const data = createDirectShareSchema.parse(req.body);
     const share = await ShareService.createDirectShare(req.user!.id, data);
+    await notify({ id: data.targetUserId }, req.user, 'SHARE', 'shared an item with you', data);
     return sendResponse(res, {
       statusCode: 201,
       message: 'Resource shared successfully',
@@ -95,6 +97,7 @@ export class ShareController {
   static createGroupShare = asyncHandler(async (req: Request, res: Response) => {
     const data = createGroupShareSchema.parse(req.body);
     const share = await ShareService.createGroupShare(req.user!.id, data);
+    await notify({ groupId: data.targetGroupId }, req.user, 'SHARE', 'shared an item with your group', data);
     return sendResponse(res, {
       statusCode: 201,
       message: 'Resource shared with group successfully',

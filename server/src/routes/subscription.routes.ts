@@ -49,7 +49,7 @@ router.use(authenticateUser);
  *       404:
  *         description: Plan not found
  */
-router.post('/', SubscriptionController.createSubscription);
+router.post('/', requireAdmin, SubscriptionController.createSubscription);
 
 /**
  * @swagger
@@ -162,7 +162,7 @@ router.post('/:subscriptionId/cancel', SubscriptionController.cancelSubscription
  *       404:
  *         description: No active subscription or new plan not found
  */
-router.post('/upgrade', SubscriptionController.upgradeSubscription);
+router.post('/upgrade', requireAdmin, SubscriptionController.upgradeSubscription);
 
 /**
  * @swagger
@@ -198,7 +198,7 @@ router.post('/upgrade', SubscriptionController.upgradeSubscription);
  *       404:
  *         description: Subscription not found
  */
-router.post('/:subscriptionId/renew', SubscriptionController.renewSubscription);
+router.post('/:subscriptionId/renew', requireAdmin, SubscriptionController.renewSubscription);
 
 // Admin routes
 /**

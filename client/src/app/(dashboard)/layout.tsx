@@ -1,5 +1,13 @@
 "use client";
 
+import { Realtime } from "@/components/layout/realtime";
+
+import { ShieldCheck as AdminIcon } from "lucide-react";
+
+import { ProfileMenu } from "@/components/layout/profile-menu";
+
+import { NotificationBell } from "@/components/layout/notification-bell";
+
 import { HeaderSearch } from "@/components/layout/header-search";
 
 import Link from "next/link";
@@ -50,32 +58,42 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Link href="/drive" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/drive" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
           <HardDrive size={18} /> My Drive
         </Link>
-        <Link href="/trash" className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-white/10">
+        <Link href="/trash" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/trash" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
           <Trash2 size={18} /> Trash
         </Link>
-        <Link href="/shared" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+        <Link href="/shared" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/shared" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
           <Share2 size={18} /> Shared
         </Link>
-        <Link href="/groups" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+        <Link href="/groups" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/groups" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
           <Users size={18} /> Groups
         </Link>
-        <Link href="/invitations" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+        <Link href="/invitations" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/invitations" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
           <Users size={18} /> Invitations
         </Link>
-        <Link href="/terminal" className="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 hover:bg-white/10">
+        <Link href="/terminal" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/terminal" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
           <span className="font-mono">&gt;_</span> Terminal
+        </Link>
+        <Link href="/activity" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/activity" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
+          Activity
+        </Link>
+        <Link href="/notifications" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/notifications" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
+          Notifications
+        </Link>
+        <Link href="/plans" className={"flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 " + (pathname === "/plans" ? "bg-[#3457e6] text-white" : "hover:bg-white/10")}>
+          Storage plans
         </Link>
       </aside>
       <div className="flex-1">
         <header className="flex items-center justify-end gap-3 border-b bg-white px-6 py-3">
           <HeaderSearch />
-          <span className="flex size-9 items-center justify-center rounded-full bg-primary font-semibold text-white">
-            {(user.name ?? user.username).charAt(0).toUpperCase()}
-          </span>
-          <span className="text-sm">{user.email}</span>
-          <Button variant="ghost" size="sm" onClick={logout}>
-            <LogOut /> Log out
-          </Button>
+          {user.role === "ADMIN" && (
+            <Link href="/admin" aria-label="Admin" title="Admin" className={"rounded-lg p-2 " + (pathname === "/admin" ? "bg-primary text-white" : "hover:bg-primary/10")}>
+              <AdminIcon size={20} />
+            </Link>
+          )}
+          <Realtime />
+          <NotificationBell />
+          <ProfileMenu onLogout={logout} />
         </header>
         <main className="mx-auto max-w-5xl p-6">{children}</main>
       </div>

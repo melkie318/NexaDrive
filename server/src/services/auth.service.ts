@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import prisma from '../lib/prisma';
 import { hashPassword, comparePassword } from '../utils/password';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/jwt';
@@ -238,7 +239,7 @@ async function findOrCreateOAuthUser(provider: string, profile: OAuthProfile) {
       username: uniqueUsername,
       avatar,
       isEmailVerified: true,
-      storageQuota: BigInt(549755813888), // 512 GB
+      storageQuota: BigInt(10737418240) /* 10 GB */, // 512 GB
       oauthAccounts: { create: { provider, providerUserId } },
     },
   });
@@ -272,7 +273,7 @@ export class AuthService {
         email: data.email,
         username: data.username,
         passwordHash,
-        storageQuota: BigInt(549755813888),
+        storageQuota: BigInt(10737418240) /* 10 GB */,
       },
     });
 
@@ -439,37 +440,37 @@ export class AuthService {
    */
   static async forgotPassword(email: string) {
     const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) return true;
-
-    const resetToken = generateAccessToken({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      username: user.username,
-      role: user.role,
-    });
-
-    return { message: 'Password reset link sent to email', resetToken };
+    if (user?.passwordHash) {
+      const token = jwt.sign({ id: user.id }, resetKey(user.passwordHash), { expiresIn: '15m' });
+      // No email service yet: show the link in the server terminal during development only
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('Password reset link: http://localhost:3000/reset-password?token=' + token);
+      }
+    }
+    return true;
   }
 
   /**
    * Reset password
    */
-  static async resetPassword(data: ResetPasswordInput) {
-    let decoded;
+  static async resetPassword(data: { token: string; newPassword: string }) {
+    const invalid = new AppError('This reset link is invalid or has expired', 400);
+    const id = (jwt.decode(data.token) as { id?: string } | null)?.id;
+    const user = id ? await prisma.user.findUnique({ where: { id } }) : null;
+    if (!user?.passwordHash) throw invalid;
     try {
-      decoded = verifyRefreshToken(data.token);
+      // The key includes the old password hash, so a link works only once
+      jwt.verify(data.token, resetKey(user.passwordHash));
     } catch {
-      throw new AppError('Invalid or expired password reset token', 400);
+      throw invalid;
     }
-
-    const user = await prisma.user.findUnique({ where: { id: decoded.id } });
-    if (!user) throw new AppError('User not found', 404);
-
-    const newPasswordHash = await hashPassword(data.newPassword);
-    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: newPasswordHash } });
+    const passwordHash = await hashPassword(data.newPassword);
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
     await prisma.refreshToken.deleteMany({ where: { userId: user.id } });
-
     return true;
   }
+}
+
+function resetKey(passwordHash: string) {
+  return 'password-reset:' + passwordHash;
 }

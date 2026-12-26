@@ -1,5 +1,11 @@
 "use client";
 
+import { onDataChanged } from "@/lib/realtime";
+
+import { SharedFolder } from "@/components/sharing/shared-folder";
+
+import { RoleActions } from "@/components/sharing/role-actions";
+
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { FileText, Folder } from "lucide-react";
@@ -24,6 +30,8 @@ export default function SharedPage() {
   const [shares, setShares] = useState<Share[] | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  useEffect(() => onDataChanged(() => setVersion((v) => v + 1)), []);
+  const [opened, setOpened] = useState<{ id: string; name: string } | null>(null);
   const [preview, setPreview] = useState<PreviewFile | null>(null);
 
   useEffect(() => {
@@ -80,18 +88,24 @@ export default function SharedPage() {
                   {share.file.name}
                 </button>
               ) : (
-                <p className="truncate">{share.folder?.name ?? "Item"}</p>
+                <button className="block max-w-full truncate hover:underline" onClick={() => share.folder && setOpened(share.folder)}>
+                  {share.folder?.name ?? "Item"}
+                </button>
               )}
               <p className="truncate text-sm text-muted-foreground">
                 {tab === "my" ? "To" : "From"} {person?.name ?? person?.email ?? "a group"} · {share.role}
               </p>
             </div>
+            {tab === "with-me" && share.file && (
+              <RoleActions file={share.file} onChanged={() => setVersion((v) => v + 1)} />
+            )}
             {tab === "my" && (
               <Button variant="outline" size="sm" onClick={() => revoke(share)}>Remove access</Button>
             )}
           </div>
         );
       })}
+      {opened && <SharedFolder key={opened.id} root={opened} onClose={() => setOpened(null)} />}
       {preview && <FilePreview key={preview.id} file={preview} onClose={() => setPreview(null)} />}
     </div>
   );
