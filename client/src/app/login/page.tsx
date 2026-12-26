@@ -40,7 +40,7 @@ export default function LoginPage() {
       const { user, accessToken, refreshToken } = res.data.data;
       tokens.set(accessToken, refreshToken);
       setUser(user);
-      router.replace("/dashboard");
+      router.replace(localStorage.getItem("startPage") || "/dashboard");
     } catch (error) {
       setServerError(
         (isAxiosError(error) && error.response?.data?.message) ||

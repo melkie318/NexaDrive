@@ -4,6 +4,7 @@ export type User = {
   id: string;
   name: string | null;
   email: string;
+  avatar?: string | null;
   username: string;
   role: "USER" | "ADMIN";
   storageQuota: string;

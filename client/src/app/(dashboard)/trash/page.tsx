@@ -1,5 +1,7 @@
 "use client";
 
+import { onDataChanged } from "@/lib/realtime";
+
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { isAxiosError } from "axios";
 import { FileText, Folder, RotateCcw, Trash2 } from "lucide-react";
@@ -28,6 +30,7 @@ export default function TrashPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
+  useEffect(() => onDataChanged(() => setVersion((v) => v + 1)), []);
 
   useEffect(() => {
     let cancelled = false;

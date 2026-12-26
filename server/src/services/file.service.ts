@@ -1,3 +1,4 @@
+import { PermissionService } from './permission.service';
 import { pipeline } from 'stream/promises';
 import { createReadStream } from 'fs';
 import { Response } from 'express';
@@ -177,7 +178,7 @@ export class FileService {
   static async downloadFile(userId: string, fileId: string, res: Response): Promise<void> {
     const file = await prisma.file.findUnique({ where: { id: fileId } });
 
-    if (!file || file.ownerId !== userId) throw new AppError('File not found', 404);
+    if (!file || (file.ownerId !== userId && !(await PermissionService.canDownload(userId, 'file', fileId)))) throw new AppError('File not found', 404);
     if (file.isTrashed) throw new AppError('File is in the trash', 410);
 
     const filePath = StorageService.resolve(file.storagePath);
@@ -242,7 +243,7 @@ export class FileService {
       select: { id: true, ownerId: true, isTrashed: true, name: true },
     });
 
-    if (!file || file.ownerId !== userId) throw new AppError('File not found', 404);
+    if (!file || (file.ownerId !== userId && !(await PermissionService.canRename(userId, 'file', fileId)))) throw new AppError('File not found', 404);
     if (file.isTrashed) throw new AppError('Cannot rename a trashed file', 400);
 
     const updated = await prisma.file.update({

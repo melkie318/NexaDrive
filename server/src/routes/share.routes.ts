@@ -1,3 +1,5 @@
+import { prisma } from '../lib/prisma';
+import { PermissionService } from '../services/permission.service';
 import { Router } from 'express';
 import { authenticateUser } from '../middlewares/auth.middleware';
 import { ShareController } from '../controllers/share.controller';
@@ -318,5 +320,26 @@ router.get('/with-me', ShareController.listSharedWithMe);
  *         description: Share not found
  */
 router.delete('/:shareId', ShareController.revokeShare);
+
+router.get('/folder/:folderId', async (req, res, next) => {
+  try {
+    const folderId = req.params.folderId as string;
+    if (!(await PermissionService.canView(req.user!.id, 'folder', folderId))) {
+      res.status(403).json({ success: false, message: 'You cannot view this folder' });
+      return;
+    }
+    const folders = await prisma.folder.findMany({
+      where: { parentId: folderId, isTrashed: false },
+      select: { id: true, name: true },
+    });
+    const files = await prisma.file.findMany({
+      where: { folderId, isTrashed: false },
+      select: { id: true, name: true, size: true, mimeType: true, createdAt: true, updatedAt: true },
+    });
+    res.json({ success: true, data: { folders, files: files.map((f) => ({ ...f, size: f.size.toString() })) } });
+  } catch (error) {
+    next(error);
+  }
+});
 
 export default router;

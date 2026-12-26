@@ -1,5 +1,7 @@
 "use client";
 
+import { onDataChanged } from "@/lib/realtime";
+
 import { downloadZip } from "@/lib/zip";
 
 import { ShareButton } from "@/components/sharing/share-button";
@@ -22,8 +24,9 @@ export default function DrivePage() {
   const [folders, setFolders] = useState<FolderItem[] | null>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
-  const [grid, setGrid] = useState(true);
-  const [ascending, setAscending] = useState(true);
+  useEffect(() => onDataChanged(() => setVersion((v) => v + 1)), []);
+  const [grid, setGrid] = useState(() => typeof window === "undefined" || localStorage.getItem("driveView") !== "list");
+  const [ascending, setAscending] = useState(() => typeof window === "undefined" || localStorage.getItem("driveSort") !== "za");
   const [moving, setMoving] = useState<FolderItem | null>(null);
   const [filesVersion, setFilesVersion] = useState(0);
   const current = path.at(-1)?.id ?? null;
