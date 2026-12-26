@@ -1,364 +1,192 @@
 import { ZipArchive } from 'archiver';
 import unzipper from 'unzipper';
-import { createReadStream, createWriteStream } from 'fs';
-import { promises as fs } from 'fs';
+import { createWriteStream, promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
+import { Transform } from 'stream';
+import { pipeline } from 'stream/promises';
+import { randomUUID } from 'crypto';
 import { prisma } from '../lib/prisma';
-import { FileService } from './file.service';
+import { AppError } from '../middlewares/errorHandler';
 import { FolderService } from './folder.service';
 import { QuotaService } from './storage/quota.service';
+import { StorageService } from './storage/storage.service';
 import { PermissionService } from './permission.service';
 
+const MAX_ENTRIES = 1000;
+const MAX_BYTES = 500 * 1024 * 1024; // total size after extraction
+
+async function createZip(name: string, fill: (archive: ZipArchive) => Promise<void>) {
+  const fileName = `${name.replace(/[^\w.-]/g, '_')}.zip`;
+  const zipPath = path.join(os.tmpdir(), `${randomUUID()}.zip`);
+  const output = createWriteStream(zipPath);
+  const archive = new ZipArchive({ zlib: { level: 6 } });
+  const done = new Promise<void>((resolve, reject) => {
+    output.on('close', () => resolve());
+    output.on('error', reject);
+    archive.on('error', reject);
+  });
+  archive.pipe(output);
+  await fill(archive);
+  await archive.finalize();
+  await done;
+  return { zipPath, zipSize: (await fs.stat(zipPath)).size, fileName };
+}
+
+async function addFile(archive: ZipArchive, file: { storagePath: string }, name: string) {
+  if (!(await StorageService.exists(file.storagePath))) {
+    throw new AppError(`Missing on disk: ${name}`, 404);
+  }
+  archive.file(StorageService.resolve(file.storagePath), { name });
+}
+
+async function addFolder(archive: ZipArchive, folderId: string, base: string): Promise<void> {
+  const files = await prisma.file.findMany({ where: { folderId, isTrashed: false } });
+  for (const file of files) await addFile(archive, file, `${base}/${file.name}`);
+  const folders = await prisma.folder.findMany({ where: { parentId: folderId, isTrashed: false } });
+  for (const folder of folders) await addFolder(archive, folder.id, `${base}/${folder.name}`);
+}
+
+// Returns safe path parts, or null for an entry that tries to leave the folder
+function safeParts(entryPath: string): string[] | null {
+  const parts = entryPath.replace(/\\/g, '/').split('/').filter(Boolean);
+  if (parts.some((p) => p === '..' || p === '.' || p.includes(':') || p.length > 200)) return null;
+  return parts;
+}
+
 export class ZipService {
-  /**
-   * Compress a folder into a ZIP archive
-   */
-  static async compressFolder(userId: string, folderId: string): Promise<{
-    zipPath: string;
-    zipSize: number;
-    fileName: string;
-  }> {
-    // Check folder exists and user has access
-    const folder = await prisma.folder.findUnique({
-      where: { id: folderId },
-      include: { owner: true },
-    });
-
-    if (!folder) {
-      throw new Error('Folder not found');
+  static async compressFolder(userId: string, folderId: string) {
+    const folder = await prisma.folder.findUnique({ where: { id: folderId } });
+    if (!folder || folder.isTrashed) throw new AppError('Folder not found', 404);
+    if (!(await PermissionService.canDownload(userId, 'folder', folderId))) {
+      throw new AppError('You cannot download this folder', 403);
     }
-
-    // Check permissions
-    const canRead = await PermissionService.canView(userId, 'folder', folderId);
-    if (!canRead) {
-      throw new Error('You do not have permission to access this folder');
-    }
-
-    // Create temporary ZIP file
-    const zipFileName = `${folder.name}_${Date.now()}.zip`;
-    const zipPath = path.join(process.cwd(), 'uploads', 'temp', zipFileName);
-
-    // Ensure temp directory exists
-    await fs.mkdir(path.dirname(zipPath), { recursive: true });
-
-    // Create ZIP archive
-    const output = createWriteStream(zipPath);
-    const archive = new ZipArchive({ zlib: { level: 9 } });
-
-    return new Promise(async (resolve, reject) => {
-      output.on('close', async () => {
-        try {
-          const stats = await fs.stat(zipPath);
-          resolve({
-            zipPath,
-            zipSize: stats.size,
-            fileName: zipFileName,
-          });
-        } catch (error) {
-          reject(error);
-        }
-      });
-
-      archive.on('error', (err: any) => {
-        reject(err);
-      });
-
-      archive.pipe(output);
-
-      // Add folder contents recursively
-      await this.addFolderToArchive(archive, folderId, folder.name);
-
-      await archive.finalize();
-    });
+    return createZip(folder.name, (archive) => addFolder(archive, folderId, folder.name));
   }
 
-  /**
-   * Compress multiple files into a ZIP archive
-   */
-  static async compressFiles(userId: string, fileIds: string[]): Promise<{
-    zipPath: string;
-    zipSize: number;
-    fileName: string;
-  }> {
-    if (fileIds.length === 0) {
-      throw new Error('No files provided for compression');
-    }
-
-    // Fetch all files and check permissions
-    const files = await prisma.file.findMany({
-      where: { id: { in: fileIds } },
-    });
-
-    if (files.length !== fileIds.length) {
-      throw new Error('Some files were not found');
-    }
-
-    // Check permissions for all files
+  static async compressFiles(userId: string, fileIds: string[]) {
+    const files = await prisma.file.findMany({ where: { id: { in: fileIds }, isTrashed: false } });
+    if (files.length !== new Set(fileIds).size) throw new AppError('Some files were not found', 404);
     for (const file of files) {
-      const canRead = await PermissionService.canView(userId, 'file', file.id);
-      if (!canRead) {
-        throw new Error(`You do not have permission to access file: ${file.name}`);
+      if (!(await PermissionService.canDownload(userId, 'file', file.id))) {
+        throw new AppError(`You cannot download ${file.name}`, 403);
       }
     }
-
-    // Create temporary ZIP file
-    const zipFileName = `files_${Date.now()}.zip`;
-    const zipPath = path.join(process.cwd(), 'uploads', 'temp', zipFileName);
-
-    // Ensure temp directory exists
-    await fs.mkdir(path.dirname(zipPath), { recursive: true });
-
-    // Create ZIP archive
-    const output = createWriteStream(zipPath);
-    const archive = new ZipArchive({ zlib: { level: 9 } });
-
-    return new Promise(async (resolve, reject) => {
-      output.on('close', async () => {
-        try {
-          const stats = await fs.stat(zipPath);
-          resolve({
-            zipPath,
-            zipSize: stats.size,
-            fileName: zipFileName,
-          });
-        } catch (error) {
-          reject(error);
-        }
-      });
-
-      archive.on('error', (err: any) => {
-        reject(err);
-      });
-
-      archive.pipe(output);
-
-      // Add each file to archive
-      for (const file of files) {
-        const filePath = path.join(process.cwd(), file.storagePath);
-        try {
-          await fs.access(filePath);
-          archive.file(filePath, { name: file.name });
-        } catch (error) {
-          console.error(`File not found: ${filePath}`);
-        }
-      }
-
-      await archive.finalize();
+    return createZip('files', async (archive) => {
+      for (const file of files) await addFile(archive, file, file.name);
     });
   }
 
-  /**
-   * Extract a ZIP file into a target folder
-   */
-  static async extractZip(
-    userId: string,
-    fileId: string,
-    targetFolderId?: string
-  ): Promise<{
-    extractedFiles: number;
-    extractedFolders: number;
-    totalSize: number;
-  }> {
-    // Check file exists and is a ZIP
-    const file = await prisma.file.findUnique({
-      where: { id: fileId },
+  static async extractZip(userId: string, fileId: string, targetFolderId?: string) {
+    const zip = await prisma.file.findUnique({ where: { id: fileId } });
+    if (!zip || zip.isTrashed) throw new AppError('File not found', 404);
+    if (!zip.name.toLowerCase().endsWith('.zip')) throw new AppError('File is not a ZIP archive', 400);
+    if (!(await PermissionService.canDownload(userId, 'file', fileId))) {
+      throw new AppError('You cannot open this file', 403);
+    }
+    const target = targetFolderId ?? zip.folderId;
+    const allowed = target
+      ? await PermissionService.canUpload(userId, 'folder', target)
+      : zip.ownerId === userId;
+    if (!allowed) throw new AppError('You cannot extract into this folder', 403);
+
+    const directory = await unzipper.Open.file(StorageService.resolve(zip.storagePath)).catch(() => {
+      throw new AppError('This ZIP file is damaged', 400);
     });
-
-    if (!file) {
-      throw new Error('File not found');
+    if (directory.files.length > MAX_ENTRIES) throw new AppError('The ZIP has too many items', 413);
+    if (directory.files.some((e) => !safeParts(e.path))) {
+      throw new AppError('The ZIP contains unsafe file paths', 400);
+    }
+    const declared = directory.files.reduce((sum, e) => sum + e.uncompressedSize, 0);
+    if (declared > MAX_BYTES || !(await QuotaService.check(userId, declared)).allowed) {
+      throw new AppError('The extracted files are too large', 413);
     }
 
-    if (file.mimeType !== 'application/zip' && !file.name.endsWith('.zip')) {
-      throw new Error('File is not a ZIP archive');
-    }
-
-    // Check permissions
-    const canRead = await PermissionService.canView(userId, 'file', fileId);
-    if (!canRead) {
-      throw new Error('You do not have permission to access this file');
-    }
-
-    // Determine target folder (use file's parent folder if not specified)
-    const targetFolder = targetFolderId || file.folderId;
-    if (!targetFolder) {
-      throw new Error('Target folder must be specified');
-    }
-
-    // Check target folder permissions
-    const canWrite = await PermissionService.canUpload(userId, 'folder', targetFolder);
-    if (!canWrite) {
-      throw new Error('You do not have permission to write to the target folder');
-    }
-
-    // Check quota before extraction
-    const zipFilePath = path.join(process.cwd(), file.storagePath);
-    const extractedSize = await this.calculateZipSize(zipFilePath);
-    
-    const quotaCheck = await QuotaService.check(userId, extractedSize);
-    if (!quotaCheck.allowed) {
-      throw new Error('Insufficient storage quota for extraction');
-    }
-
-    // Extract ZIP
     let extractedFiles = 0;
     let extractedFolders = 0;
     let totalSize = 0;
+    const folders = new Map<string, string>();
 
-    const folderMap = new Map<string, string>(); // path -> folderId mapping
-    folderMap.set('', targetFolder);
+    const makeFolder = async (name: string, parent: string | null) => {
+      const folder = await FolderService.createFolder(userId, {
+        name,
+        ...(parent && { parentId: parent }),
+        visibility: 'PRIVATE',
+      });
+      extractedFolders++;
+      return folder.id;
+    };
 
-    return new Promise(async (resolve, reject) => {
-      try {
-        const stream = createReadStream(zipFilePath);
-        const directory = await unzipper.Open.file(zipFilePath);
+    // Everything goes into one new folder, so nothing gets mixed up
+    const rootName = `${zip.name.slice(0, -4)}-${Date.now().toString().slice(-5)}`;
+    const root = await makeFolder(rootName, target ?? null);
 
-        for (const entry of directory.files) {
-          const entryPath = entry.path;
-          const isDirectory = entry.type === 'Directory';
-
-          // Parse path components
-          const pathParts = entryPath.split('/').filter(p => p);
-          
-          if (isDirectory) {
-            // Create folder structure
-            let currentParentId = targetFolder;
-            let currentPath = '';
-
-            for (const part of pathParts) {
-              currentPath = currentPath ? `${currentPath}/${part}` : part;
-              
-              if (!folderMap.has(currentPath)) {
-                const newFolder = await FolderService.createFolder(userId, {
-                  name: part,
-                  parentId: currentParentId,
-                  visibility: 'PRIVATE',
-                });
-                folderMap.set(currentPath, newFolder.id);
-                currentParentId = newFolder.id;
-                extractedFolders++;
-              } else {
-                currentParentId = folderMap.get(currentPath)!;
-              }
-            }
-          } else {
-            // Extract file
-            const fileName = pathParts[pathParts.length - 1];
-            const folderPath = pathParts.slice(0, -1).join('/');
-            const parentFolderId = folderMap.get(folderPath) || targetFolder;
-
-            // Create temporary file
-            const tempFileName = `extract_${Date.now()}_${fileName}`;
-            const tempPath = path.join(process.cwd(), 'uploads', 'temp', tempFileName);
-            await fs.mkdir(path.dirname(tempPath), { recursive: true });
-
-            // Extract entry to temp file
-            const buffer = await entry.buffer();
-            await fs.writeFile(tempPath, buffer);
-
-            // Get file stats
-            const stats = await fs.stat(tempPath);
-            const fileSize = stats.size;
-            totalSize += fileSize;
-
-            // Create file record (mimicking upload)
-            const relativePath = path.join('uploads', 'temp', tempFileName);
-            const mimeType = this.getMimeType(fileName);
-
-            await prisma.file.create({
-              data: {
-                name: fileName,
-                storagePath: relativePath,
-                size: fileSize,
-                mimeType,
-                ownerId: userId,
-                folderId: parentFolderId,
-              },
-            });
-
-            // Increment quota
-            await QuotaService.increment(userId, fileSize);
-            extractedFiles++;
-          }
+    const folderFor = async (parts: string[]) => {
+      let parent = root;
+      let key = '';
+      for (const part of parts) {
+        key += `/${part}`;
+        let id = folders.get(key);
+        if (!id) {
+          id = await makeFolder(part, parent);
+          folders.set(key, id);
         }
+        parent = id;
+      }
+      return parent;
+    };
 
-        resolve({
-          extractedFiles,
-          extractedFolders,
-          totalSize,
+    for (const entry of directory.files) {
+      const parts = safeParts(entry.path)!;
+      if (entry.type === 'Directory') {
+        await folderFor(parts);
+        continue;
+      }
+      const name = parts.pop();
+      if (!name) continue;
+      const folderId = await folderFor(parts);
+      const temp = path.join(os.tmpdir(), randomUUID());
+      let size = 0;
+      // Count the real bytes, because a ZIP can lie about its sizes
+      const counter = new Transform({
+        transform(chunk, _encoding, done) {
+          size += chunk.length;
+          if (totalSize + size > MAX_BYTES) done(new AppError('The extracted files are too large', 413));
+          else done(null, chunk);
+        },
+      });
+      try {
+        await pipeline(entry.stream(), counter, createWriteStream(temp));
+        if (!(await QuotaService.check(userId, size)).allowed) {
+          throw new AppError('Not enough storage to finish extracting', 413);
+        }
+        const storagePath = await StorageService.save(temp, userId, name);
+        await prisma.file.create({
+          data: {
+            name,
+            storagePath,
+            size,
+            mimeType: ZipService.getMimeType(name),
+            ownerId: userId,
+            folderId,
+            versions: { create: { versionNum: 1, storagePath, size } },
+          },
         });
-      } catch (error) {
-        reject(error);
-      }
-    });
-  }
-
-  /**
-   * Helper: Add folder contents to archive recursively
-   */
-  private static async addFolderToArchive(
-    archive: ZipArchive,
-    folderId: string,
-    basePath: string
-  ): Promise<void> {
-    // Get folder contents
-    const files = await prisma.file.findMany({
-      where: { folderId },
-    });
-
-    const subfolders = await prisma.folder.findMany({
-      where: { parentId: folderId },
-    });
-
-    // Add files
-    for (const file of files) {
-      const filePath = path.join(process.cwd(), file.storagePath);
-      try {
-        await fs.access(filePath);
-        archive.file(filePath, { name: `${basePath}/${file.name}` });
-      } catch (error) {
-        console.error(`File not found: ${filePath}`);
+        await QuotaService.increment(userId, size);
+        totalSize += size;
+        extractedFiles++;
+      } finally {
+        await fs.unlink(temp).catch(() => undefined);
       }
     }
-
-    // Add subfolders recursively
-    for (const subfolder of subfolders) {
-      const subPath = `${basePath}/${subfolder.name}`;
-      await this.addFolderToArchive(archive, subfolder.id, subPath);
-    }
+    return { extractedFiles, extractedFolders, totalSize };
   }
 
-  /**
-   * Helper: Calculate total uncompressed size of ZIP
-   */
-  private static async calculateZipSize(zipPath: string): Promise<number> {
-    try {
-      const directory = await unzipper.Open.file(zipPath);
-      let totalSize = 0;
-      
-      for (const entry of directory.files) {
-        if (entry.type !== 'Directory') {
-          totalSize += entry.uncompressedSize;
-        }
-      }
-      
-      return totalSize;
-    } catch (error) {
-      console.error('Error calculating ZIP size:', error);
-      return 0;
-    }
-  }
-
-  /**
-   * Helper: Get MIME type from file extension
-   */
   private static getMimeType(fileName: string): string {
-    const ext = path.extname(fileName).toLowerCase();
-    const mimeTypes: Record<string, string> = {
+    const types: Record<string, string> = {
       '.txt': 'text/plain',
       '.pdf': 'application/pdf',
-      '.doc': 'application/msword',
       '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      '.xls': 'application/vnd.ms-excel',
       '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       '.png': 'image/png',
       '.jpg': 'image/jpeg',
@@ -368,18 +196,10 @@ export class ZipService {
       '.mp4': 'video/mp4',
       '.mp3': 'audio/mpeg',
     };
-    
-    return mimeTypes[ext] || 'application/octet-stream';
+    return types[path.extname(fileName).toLowerCase()] ?? 'application/octet-stream';
   }
 
-  /**
-   * Clean up temporary ZIP files
-   */
   static async cleanupTempZip(zipPath: string): Promise<void> {
-    try {
-      await fs.unlink(zipPath);
-    } catch (error) {
-      console.error('Error cleaning up temp ZIP:', error);
-    }
+    await fs.unlink(zipPath).catch(() => undefined);
   }
 }

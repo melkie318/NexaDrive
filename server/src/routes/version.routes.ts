@@ -12,7 +12,7 @@ const router = Router();
  */
 
 // All version routes require authentication
-router.use(authenticateUser);
+router.use(['/files', '/versions'], authenticateUser);
 
 /**
  * @swagger

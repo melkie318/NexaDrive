@@ -1,3 +1,4 @@
+import { SubscriptionStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import axios from 'axios';
 import { config } from '../config/env';
@@ -43,6 +44,10 @@ export class PaymentService {
     }
 
     // Calculate total amount
+    if (!Number.isInteger(Number(durationMonths)) || Number(durationMonths) < 1 || Number(durationMonths) > 12) {
+      throw new Error('Choose between 1 and 12 months');
+    }
+    if (plan.priceETB <= 0) throw new Error('This plan is free');
     const amount = plan.priceETB * durationMonths;
 
     // Generate unique transaction reference
@@ -51,6 +56,8 @@ export class PaymentService {
     // Create payment record
     const payment = await prisma.payment.create({
       data: {
+        planId,
+        months: Number(durationMonths),
         txRef,
         userId,
         amount,
@@ -74,7 +81,7 @@ export class PaymentService {
           callback_url: `${process.env.API_URL || 'http://localhost:5000'}/api/v1/payments/webhook`,
           return_url: returnUrl,
           customization: {
-            title: `NexaDrive ${plan.name} Plan`,
+            title: "NexaDrive",
             description: `${durationMonths} month subscription to ${plan.name} plan`,
           },
           meta: {
@@ -130,222 +137,62 @@ export class PaymentService {
   /**
    * Verify payment with Chapa
    */
-  static async verifyPayment(data: VerifyPaymentData) {
-    const { txRef } = data;
+  static async verifyPayment({ txRef }: VerifyPaymentData) {
+    const payment = await prisma.payment.findUnique({ where: { txRef } });
+    if (!payment) throw new Error('Payment not found');
+    const result = (status: string) => ({ status, message: status === 'SUCCESS' ? 'Payment verified' : 'Payment not confirmed yet', payment: { id: payment.id, txRef, amount: payment.amount, status } });
+    if (payment.status === 'SUCCESS') return result('SUCCESS');
 
-    // Get payment record
-    const payment = await prisma.payment.findUnique({
-      where: { txRef },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            username: true,
-          },
-        },
-      },
+    const response = await axios.get(
+      `${process.env.CHAPA_API_URL || 'https://api.chapa.co/v1'}/transaction/verify/${encodeURIComponent(txRef)}`,
+      { headers: { Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}` } },
+    );
+    const paid = response.data?.data;
+    if (response.data?.status !== 'success' || paid?.status !== 'success') return result('PENDING');
+    if (Number(paid.amount) < payment.amount || paid.currency !== 'ETB') throw new Error('Paid amount does not match');
+    if (!payment.planId) throw new Error('This payment has no plan');
+
+    // Claim the payment first, so it can never activate twice
+    const claim = await prisma.payment.updateMany({
+      where: { id: payment.id, status: { not: 'SUCCESS' } },
+      data: { status: 'SUCCESS' },
     });
+    if (!claim.count) return result('SUCCESS');
 
-    if (!payment) {
-      throw new Error('Payment not found');
-    }
-
-    if (payment.status === 'SUCCESS') {
-      return {
-        status: 'SUCCESS',
-        message: 'Payment already verified',
-        payment: {
-          id: payment.id,
-          txRef: payment.txRef,
-          amount: payment.amount,
-          status: payment.status,
-        },
-      };
-    }
-
-    // Verify with Chapa
     try {
-      const chapaResponse = await axios.get(
-        `${process.env.CHAPA_API_URL || 'https://api.chapa.co/v1'}/transaction/verify/${txRef}`,
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`,
-          },
-        }
-      );
-
-      const chapaData = chapaResponse.data;
-
-      if (chapaData.status === 'success' && chapaData.data.status === 'success') {
-        // Update payment status
-        const updatedPayment = await prisma.payment.update({
-          where: { id: payment.id },
-          data: {
-            status: 'SUCCESS',
-          },
+      const active = { userId: payment.userId, status: SubscriptionStatus.ACTIVE };
+      const old = await prisma.subscription.findFirst({ where: active });
+      await prisma.subscription.updateMany({ where: active, data: { status: SubscriptionStatus.CANCELED } });
+      const subscription = await SubscriptionService.createSubscription({
+        userId: payment.userId, planId: payment.planId, durationMonths: payment.months ?? 1,
+      });
+      // Keep the days already paid for when buying the same plan again
+      const left = old?.planId === payment.planId && old.endDate ? old.endDate.getTime() - Date.now() : 0;
+      if (left > 0 && subscription.endDate) {
+        await prisma.subscription.update({
+          where: { id: subscription.id },
+          data: { endDate: new Date(subscription.endDate.getTime() + left) },
         });
-
-        // Extract metadata
-        const metadata = chapaData.data.meta;
-        const planId = metadata?.planId;
-        const durationMonths = metadata?.durationMonths || 1;
-
-        if (planId) {
-          // Create or upgrade subscription
-          try {
-            const subscription = await SubscriptionService.createSubscription({
-              userId: payment.userId,
-              planId,
-              durationMonths,
-            });
-
-            // Link payment to subscription
-            await prisma.payment.update({
-              where: { id: payment.id },
-              data: {
-                subscriptionId: subscription.id,
-              },
-            });
-
-            // Send notification
-            await NotificationService.createNotification({
-              userId: payment.userId,
-              title: 'Payment Successful',
-              message: `Your payment of ${payment.amount} ETB was successful. Your ${subscription.plan.name} plan is now active!`,
-              type: NotificationType.QUOTA_ALERT,
-            });
-
-            return {
-              status: 'SUCCESS',
-              message: 'Payment verified and subscription activated',
-              payment: {
-                id: updatedPayment.id,
-                txRef: updatedPayment.txRef,
-                amount: updatedPayment.amount,
-                status: updatedPayment.status,
-              },
-              subscription: {
-                id: subscription.id,
-                planName: subscription.plan.name,
-                startDate: subscription.startDate,
-                endDate: subscription.endDate,
-              },
-            };
-          } catch (subError: any) {
-            console.error('Subscription creation error:', subError.message);
-            // Payment succeeded but subscription failed
-            return {
-              status: 'SUCCESS',
-              message: 'Payment verified but subscription activation failed',
-              payment: {
-                id: updatedPayment.id,
-                txRef: updatedPayment.txRef,
-                amount: updatedPayment.amount,
-                status: updatedPayment.status,
-              },
-              error: subError.message,
-            };
-          }
-        }
-
-        return {
-          status: 'SUCCESS',
-          message: 'Payment verified successfully',
-          payment: {
-            id: updatedPayment.id,
-            txRef: updatedPayment.txRef,
-            amount: updatedPayment.amount,
-            status: updatedPayment.status,
-          },
-        };
-      } else {
-        // Payment failed
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: {
-            status: 'FAILED',
-          },
-        });
-
-        return {
-          status: 'FAILED',
-          message: 'Payment verification failed',
-          payment: {
-            id: payment.id,
-            txRef: payment.txRef,
-            amount: payment.amount,
-            status: 'FAILED',
-          },
-        };
       }
-    } catch (error: any) {
-      console.error('Chapa verification error:', error.response?.data || error.message);
-      throw new Error(
-        error.response?.data?.message || 'Failed to verify payment'
-      );
+      await prisma.payment.update({ where: { id: payment.id }, data: { subscriptionId: subscription.id } });
+      await NotificationService.createNotification({
+        userId: payment.userId,
+        title: 'Payment Successful',
+        message: `Your ${subscription.plan.name} plan is now active.`,
+        type: NotificationType.QUOTA_ALERT,
+      });
+      return result('SUCCESS');
+    } catch (error) {
+      await prisma.payment.update({ where: { id: payment.id }, data: { status: 'PENDING' } });
+      throw error;
     }
   }
 
-  /**
-   * Handle Chapa webhook
-   */
+  // The message is never trusted: it only says which payment to check with Chapa
   static async handleWebhook(payload: any) {
-    const { tx_ref, status, meta } = payload;
-
-    if (!tx_ref) {
-      throw new Error('Transaction reference is required');
-    }
-
-    // Find payment
-    const payment = await prisma.payment.findUnique({
-      where: { txRef: tx_ref },
-    });
-
-    if (!payment) {
-      throw new Error('Payment not found');
-    }
-
-    // Update payment status
-    const paymentStatus = status === 'success' ? 'SUCCESS' : 'FAILED';
-
-    await prisma.payment.update({
-      where: { id: payment.id },
-      data: { status: paymentStatus },
-    });
-
-    // If payment successful, create subscription
-    if (status === 'success' && meta?.planId) {
-      try {
-        const subscription = await SubscriptionService.createSubscription({
-          userId: payment.userId,
-          planId: meta.planId,
-          durationMonths: meta.durationMonths || 1,
-        });
-
-        // Link payment to subscription
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: { subscriptionId: subscription.id },
-        });
-
-        // Send notification
-        await NotificationService.createNotification({
-          userId: payment.userId,
-          title: 'Payment Successful',
-          message: `Your subscription to ${subscription.plan.name} plan is now active!`,
-          type: NotificationType.QUOTA_ALERT,
-        });
-      } catch (error) {
-        console.error('Webhook subscription creation error:', error);
-      }
-    }
-
-    return {
-      received: true,
-      paymentId: payment.id,
-      status: paymentStatus,
-    };
+    const txRef = payload?.tx_ref ?? payload?.trx_ref;
+    if (typeof txRef !== 'string') throw new Error('Transaction reference is required');
+    return PaymentService.verifyPayment({ txRef });
   }
 
   /**
@@ -358,7 +205,7 @@ export class PaymentService {
       prisma.payment.findMany({
         where: { userId },
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         orderBy: { createdAt: 'desc' },
         include: {
           subscription: {

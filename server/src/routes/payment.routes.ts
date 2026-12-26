@@ -220,6 +220,7 @@ router.get('/', PaymentController.getUserPayments);
  *       404:
  *         description: Payment not found
  */
+router.get('/stats', requireAdmin, PaymentController.getPaymentStats);
 router.get('/:paymentId', PaymentController.getPaymentById);
 
 /**
@@ -236,6 +237,5 @@ router.get('/:paymentId', PaymentController.getPaymentById);
  *       403:
  *         description: Admin privileges required
  */
-router.get('/stats', requireAdmin, PaymentController.getPaymentStats);
 
 export default router;

@@ -53,7 +53,7 @@ model User {
   role             Role                 @default(USER)
   isEmailVerified  Boolean              @default(false)
   isActive         Boolean              @default(true)
-  storageQuota     BigInt               @default(549755813888) // 512 GB in bytes (512 * 1024^3)
+  storageQuota     BigInt               @default(10737418240) // 10 GB
   usedStorage      BigInt               @default(0)
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
@@ -303,6 +303,8 @@ model Subscription {
 }
 
 model Payment {
+  planId         String?
+  months         Int?
   id             String        @id @default(uuid())
   txRef          String        @unique
   userId         String

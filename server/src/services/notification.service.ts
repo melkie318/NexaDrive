@@ -75,7 +75,7 @@ export class NotificationService {
       prisma.notification.findMany({
         where,
         skip,
-        take: limit,
+        take: Number(limit) || 50,
         orderBy: {
           createdAt: 'desc',
         },

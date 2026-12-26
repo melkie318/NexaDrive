@@ -1,3 +1,6 @@
+import { notify } from '../utils/notify';
+import { AppError } from '../middlewares/errorHandler';
+import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendResponse } from '../utils/response';
@@ -45,8 +48,16 @@ export class ShareController {
    *         description: Resource shared successfully
    */
   static createDirectShare = asyncHandler(async (req: Request, res: Response) => {
+    if (req.body.targetEmail) {
+      const target = await prisma.user.findFirst({
+        where: { email: { equals: String(req.body.targetEmail).trim(), mode: 'insensitive' } },
+      });
+      if (!target) throw new AppError('No account with that email', 404);
+      req.body.targetUserId = target.id;
+    }
     const data = createDirectShareSchema.parse(req.body);
     const share = await ShareService.createDirectShare(req.user!.id, data);
+    await notify({ id: data.targetUserId }, req.user, 'SHARE', 'shared an item with you', data);
     return sendResponse(res, {
       statusCode: 201,
       message: 'Resource shared successfully',
@@ -86,6 +97,7 @@ export class ShareController {
   static createGroupShare = asyncHandler(async (req: Request, res: Response) => {
     const data = createGroupShareSchema.parse(req.body);
     const share = await ShareService.createGroupShare(req.user!.id, data);
+    await notify({ groupId: data.targetGroupId }, req.user, 'SHARE', 'shared an item with your group', data);
     return sendResponse(res, {
       statusCode: 201,
       message: 'Resource shared with group successfully',

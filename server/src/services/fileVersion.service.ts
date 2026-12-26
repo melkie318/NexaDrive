@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+import { readFile, unlink } from 'fs/promises';
 import { pipeline } from 'stream/promises';
 import { createReadStream } from 'fs';
 import { Response } from 'express';
@@ -53,7 +55,7 @@ export class FileVersionService {
       where: { id: fileId },
       select: {
         id: true, ownerId: true, isTrashed: true,
-        name: true, currentVer: true,
+        name: true, currentVer: true, storagePath: true,
       },
     });
 
@@ -64,6 +66,14 @@ export class FileVersionService {
     if (file.isTrashed) {
       await StorageService.delete(multerFile.path).catch(() => null);
       throw new AppError('Cannot upload a version to a trashed file', 400);
+    }
+
+    // Skip an upload that is identical to the current version
+    const hash = async (p: string) => createHash('sha256').update(await readFile(p)).digest('hex');
+    const oldHash = await hash(StorageService.resolve(file.storagePath)).catch(() => null);
+    if (oldHash === (await hash(multerFile.path))) {
+      await unlink(multerFile.path).catch(() => null);
+      throw new AppError('This file is identical to the current version', 409);
     }
 
     const newSize = BigInt(multerFile.size);
