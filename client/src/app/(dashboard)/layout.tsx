@@ -1,5 +1,7 @@
 "use client";
 
+import { MobileMenu } from "@/components/layout/mobile-menu";
+
 import { Realtime } from "@/components/layout/realtime";
 
 import { ShieldCheck as AdminIcon } from "lucide-react";
@@ -48,7 +50,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen md:flex">
-      <aside className="flex items-center gap-1 overflow-x-auto bg-[#111c44] p-4 text-blue-100 md:w-60 md:flex-col md:items-stretch">
+      <aside className="app-aside flex items-center gap-1 overflow-x-auto bg-[#111c44] p-4 text-blue-100 md:w-60 md:flex-col md:items-stretch">
         <p className="mr-4 flex items-center gap-2 text-lg font-bold text-white md:mb-6">
           <Cloud className="text-[#7da2ff]" /> NexaDrive
         </p>
@@ -85,6 +87,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </aside>
       <div className="flex-1">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-end gap-4 border-b bg-white px-6">
+          <MobileMenu />
           <HeaderSearch />
           {user.role === "ADMIN" && (
             <Link href="/admin" aria-label="Admin" title="Admin" className={"rounded-lg p-2 " + (pathname === "/admin" ? "bg-primary text-white" : "hover:bg-primary/10")}>

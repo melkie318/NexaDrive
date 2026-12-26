@@ -151,7 +151,7 @@ export default function DrivePage() {
 
       <div className={grid ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "space-y-2"}>
         {sorted?.map((folder) => (
-          <div key={folder.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => dropOnFolder(e, folder.id)} className="flex items-center rounded-xl border bg-white p-2 hover:shadow-md">
+          <div key={folder.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => dropOnFolder(e, folder.id)} className="mobile-row flex items-center rounded-xl border bg-white p-2 hover:shadow-md">
             <button onClick={() => go([...path, folder])} className="flex min-w-0 flex-1 items-center gap-3 p-2">
               <Folder className="shrink-0 fill-amber-300 text-amber-500" />
               <span className="truncate font-medium">{folder.name}</span>

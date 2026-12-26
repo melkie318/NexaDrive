@@ -109,7 +109,7 @@ export default function TrashPage() {
             key={item.id}
             tabIndex={0}
             onKeyDown={(e) => onKey(e, item)}
-            className="flex items-center gap-3 rounded-xl border bg-white p-3 focus:ring-2 focus:ring-primary"
+            className="mobile-row flex items-center gap-3 rounded-xl border bg-white p-3 focus:ring-2 focus:ring-primary"
           >
             {item.folder ? <Folder className="text-amber-500" /> : <FileIcon file={item} />}
             <span className="min-w-0 flex-1 truncate">{item.name}</span>

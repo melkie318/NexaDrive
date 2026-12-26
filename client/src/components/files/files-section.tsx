@@ -1,5 +1,7 @@
 "use client";
 
+import { MoveButton } from "@/components/files/move-button";
+
 import { onDataChanged } from "@/lib/realtime";
 
 import { downloadZip } from "@/lib/zip";
@@ -164,7 +166,7 @@ export function FilesSection({ folderId, onExtracted }: { folderId: string | nul
       {files?.length === 0 && <p className="text-sm text-muted-foreground">No files here yet.</p>}
 
       {files?.map((file) => (
-        <div key={file.id} draggable onDragStart={(e) => e.dataTransfer.setData("fileId", file.id)} className="flex items-center gap-2 rounded-xl border bg-white p-3">
+        <div key={file.id} draggable onDragStart={(e) => e.dataTransfer.setData("fileId", file.id)} className="mobile-row flex items-center gap-2 rounded-xl border bg-white p-3">
           <input type="checkbox" aria-label={"Select " + file.name} checked={selected.includes(file.id)}
             onChange={(e) => setSelected((list) => (e.target.checked ? [...list, file.id] : list.filter((id) => id !== file.id)))} />
           {(() => {
@@ -186,6 +188,7 @@ export function FilesSection({ folderId, onExtracted }: { folderId: string | nul
           </Button>
           <ShareButton fileId={file.id} name={file.name} />
             <HistoryButton fileId={file.id} name={file.name} onChanged={() => setVersion((v) => v + 1)} />
+          <MoveButton fileId={file.id} name={file.name} onMoved={() => setVersion((v) => v + 1)} />
           <Button variant="ghost" size="icon" aria-label="Rename" onClick={() => rename(file)}>
             <Pencil />
           </Button>
