@@ -161,3 +161,8 @@
   .mobile-row > .min-w-0 { flex-basis: calc(100% - 5rem); }
   input, select, textarea { font-size: 16px !important; }
 }
+
+/* nexadrive-font */
+html, body, .font-sans, .font-heading {
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}

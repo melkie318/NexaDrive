@@ -76,7 +76,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {views.map((v) => (
           <button key={v.key} aria-pressed={v.key === view.key} onClick={() => { setError(""); setView(v); }}
-            className={"flex items-center gap-3 rounded-xl border p-4 font-semibold " + (v.key === view.key ? "bg-[#3457e6] text-white" : "bg-white hover:shadow-md")}>
+            className={"flex items-center gap-2 rounded-xl border p-3 text-sm font-semibold sm:gap-3 sm:p-4 sm:text-base " + (v.key === view.key ? "bg-[#3457e6] text-white" : "bg-white hover:shadow-md")}>
             <v.icon size={20} /> {v.label}
           </button>
         ))}
