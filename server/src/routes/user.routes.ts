@@ -341,6 +341,5 @@ router.patch('/:id', requireRole('ADMIN'), UserController.adminUpdateUser);
  *       404:
  *         description: User not found
  */
-router.delete('/:id', requireRole('ADMIN'), UserController.adminDeleteUser);
 
 export default router;

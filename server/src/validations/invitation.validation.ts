@@ -7,7 +7,7 @@ export const createInvitationSchema = z
     fileId: z.string().uuid('fileId must be a valid UUID').optional(),
     folderId: z.string().uuid('folderId must be a valid UUID').optional(),
     inviteeEmail: z.string().email('inviteeEmail must be a valid email address'),
-    role: z.enum(['VIEWER', 'EDITOR', 'OWNER', 'MANAGER', 'CONTRIBUTOR']),
+    role: z.enum(['VIEWER', 'EDITOR', 'MANAGER', 'CONTRIBUTOR']),
     expiresAt: z
       .string()
       .datetime('expiresAt must be a valid ISO 8601 datetime')

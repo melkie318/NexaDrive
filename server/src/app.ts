@@ -34,7 +34,8 @@ import { notFound } from "./middlewares/notFound";
 const app = express();
 
 app.use(helmet());
-app.use(cors());
+app.set('trust proxy', 1);
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:3000' }));
 app.use(morgan("dev"));
 
 app.use(express.json());

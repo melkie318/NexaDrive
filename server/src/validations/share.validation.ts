@@ -7,7 +7,7 @@ export const createDirectShareSchema = z
     fileId: z.string().uuid('fileId must be a valid UUID').optional(),
     folderId: z.string().uuid('folderId must be a valid UUID').optional(),
     targetUserId: z.string().uuid('targetUserId must be a valid UUID'),
-    role: z.enum(['VIEWER', 'EDITOR', 'OWNER', 'MANAGER', 'CONTRIBUTOR']),
+    role: z.enum(['VIEWER', 'EDITOR', 'MANAGER', 'CONTRIBUTOR']),
   })
   .refine(
     (data) => {
@@ -26,7 +26,7 @@ export const createGroupShareSchema = z
     fileId: z.string().uuid('fileId must be a valid UUID').optional(),
     folderId: z.string().uuid('folderId must be a valid UUID').optional(),
     targetGroupId: z.string().uuid('targetGroupId must be a valid UUID'),
-    role: z.enum(['VIEWER', 'EDITOR', 'OWNER', 'MANAGER', 'CONTRIBUTOR']),
+    role: z.enum(['VIEWER', 'EDITOR', 'MANAGER', 'CONTRIBUTOR']),
   })
   .refine(
     (data) => {
