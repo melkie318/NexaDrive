@@ -27,7 +27,7 @@ export function AvatarPicker() {
     if (!file || !user) return;
     if (file.size > 10 * 1024 * 1024) return setStatus("The picture must be under 10 MB");
     const form = new FormData();
-    form.append("avatar", file, "photo.jpg");
+    form.append("avatar", await shrink(file).catch(() => file), "photo.jpg");
     setStatus("Uploading...");
     try {
       const res = await api.post("/avatars", form);
@@ -100,4 +100,17 @@ export function AvatarPicker() {
       </dialog>
     </div>
   );
+}
+
+// Crop to a square and resize to 384 pixels
+async function shrink(file: Blob): Promise<Blob> {
+  const image = await createImageBitmap(file);
+  const side = Math.min(image.width, image.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 384;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "white";
+  context.fillRect(0, 0, 384, 384);
+  context.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 384, 384);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject()), "image/jpeg", 0.85));
 }

@@ -5,7 +5,11 @@ const baseURL = process.env.NEXT_PUBLIC_API_URL;
 
 export const api = axios.create({ baseURL });
 
-api.interceptors.request.use((config) => {
+api.interceptors.request.use(async (config) => {
+  if (!tokens.access && tokens.getRefresh() && !config.url?.startsWith("/auth/")) {
+    refreshing ??= refresh().finally(() => (refreshing = null));
+    await refreshing.catch(() => {});
+  }
   if (tokens.access) config.headers.Authorization = `Bearer ${tokens.access}`;
   return config;
 });
