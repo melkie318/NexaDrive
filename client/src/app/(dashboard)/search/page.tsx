@@ -33,10 +33,10 @@ export default function SearchPage() {
   useEffect(() => {
     const q = query.trim();
     if (!q) return;
-    if (instant) setResults(null);
     let cancelled = false;
     // Wait until typing pauses before calling the server
     const timer = setTimeout(() => {
+      if (instant) setResults(null);
       api
         .get("/search", { params: { query: q } })
         .then((res) => {

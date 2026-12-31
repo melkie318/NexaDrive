@@ -43,7 +43,7 @@ export function ProfileMenu({ onLogout }: { onLogout: () => void }) {
   }
 
   return (
-    <div ref={box} onKeyDown={onKey} className="relative">
+    <div ref={box} onKeyDown={onKey} className="relative shrink-0">
       <button onClick={() => setOpen(!open)} aria-label="Profile menu" aria-expanded={open}
         className="rounded-full">
         <Avatar />
