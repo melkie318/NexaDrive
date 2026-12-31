@@ -281,7 +281,6 @@ router.put('/users/:userId/quota', AdminController.updateUserQuota);
  *       404:
  *         description: User not found
  */
-router.delete('/users/:userId', AdminController.deleteUser);
 
 /**
  * @swagger
@@ -545,6 +544,5 @@ router.get('/activities', AdminController.getRecentActivities);
  *       403:
  *         description: Forbidden - Admin privileges required
  */
-router.post('/cleanup', AdminController.cleanupOldData);
 
 export default router;

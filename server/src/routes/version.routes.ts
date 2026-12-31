@@ -127,7 +127,6 @@ router.get('/files/:fileId/versions', VersionController.listVersions);
  *       404:
  *         description: File not found
  */
-router.delete('/files/:fileId/versions', VersionController.deleteAllVersions);
 
 /**
  * @swagger
@@ -236,7 +235,6 @@ router.get('/versions/:versionId', VersionController.getVersion);
  *       404:
  *         description: Version not found
  */
-router.post('/versions/:versionId/restore', VersionController.restoreVersion);
 
 /**
  * @swagger
@@ -307,6 +305,5 @@ router.get('/versions/:versionId/download', VersionController.downloadVersion);
  *       404:
  *         description: Version not found
  */
-router.delete('/versions/:versionId', VersionController.deleteVersion);
 
 export default router;

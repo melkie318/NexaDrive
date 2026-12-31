@@ -444,7 +444,7 @@ export class AuthService {
       const token = jwt.sign({ id: user.id }, resetKey(user.passwordHash), { expiresIn: '15m' });
       // No email service yet: show the link in the server terminal during development only
       if (process.env.NODE_ENV !== 'production') {
-        console.log('Password reset link: http://localhost:3000/reset-password?token=' + token);
+        console.log('Password reset link: ' + (process.env.CLIENT_URL || 'http://localhost:3000') + '/reset-password?token=' + token);
       }
     }
     return true;
